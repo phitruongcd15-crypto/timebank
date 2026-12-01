@@ -317,16 +317,18 @@
 
   /* ---------- Điều hướng, vẽ ---------- */
   function connectView() {
+    const dr = load('tb_draft', {});
+    const val = k => esc(dr[k] !== undefined ? dr[k] : (S.cfg[k] || ''));
     return '<div class="pad connect"><h1>TimeBank</h1><p class="muted">Kết nối với Google Sheet của bạn. Dán URL Web App và mã truy cập (menu <b>⏳ TimeBank → Hiện URL &amp; mã truy cập</b> trong Sheet).</p>' +
-      '<form data-form="cfg" class="form"><label>URL Web App<input name="url" required placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(S.cfg.url) + '"></label>' +
-      '<label>Mã truy cập<input name="key" required autocomplete="off" value="' + esc(S.cfg.key) + '"></label>' +
-      '<label>URL Worker thông báo (không bắt buộc)<input name="worker" placeholder="https://….workers.dev" value="' + esc(S.cfg.worker || '') + '"></label>' +
+      '<form data-form="cfg" class="form"><label>URL Web App<input name="url" required placeholder="Dán URL Web App hoặc cả link cài nhanh" value="' + val('url') + '"></label>' +
+      '<label>Mã truy cập<input name="key" required autocomplete="off" value="' + val('key') + '"></label>' +
+      '<label>URL Worker thông báo (không bắt buộc)<input name="worker" placeholder="https://….workers.dev" value="' + val('worker') + '"></label>' +
       '<button class="btn primary wide" type="submit">Lưu &amp; kết nối</button></form></div>';
   }
 
   function render() {
     const app = $('#app');
-    if (!S.cfg.url || !S.cfg.key) { app.innerHTML = connectView(); $('#nav').classList.add('hidden'); return; }
+    if (!S.cfg.url || !S.cfg.key) { if (!app.querySelector('form[data-form=cfg]')) app.innerHTML = connectView(); $('#nav').classList.add('hidden'); return; }
     $('#nav').classList.remove('hidden');
     if (!S.loaded && !S.data.cats.length) {
       app.innerHTML = topBar('TimeBank') + '<div class="pad"><p class="muted">' + (S.err ? 'Không kết nối được: ' + esc(S.err) : 'Đang tải dữ liệu…') + '</p>' + (S.err ? '<button class="btn primary" data-act="sync">Thử lại</button> <button class="btn line" data-act="settings">Sửa kết nối</button>' : '') + '</div>';
@@ -423,10 +425,32 @@
   }
 
   /* ---------- Xử lý form ---------- */
+  // Nhận cả link cài nhanh (có #url=&key=&worker=) hoặc chỉ URL Web App.
+  function parseLink(v) {
+    v = String(v || '').trim();
+    const i = v.indexOf('#');
+    if (i >= 0) {
+      const p = new URLSearchParams(v.slice(i + 1));
+      if (p.get('url')) return { url: p.get('url'), key: p.get('key') || '', worker: p.get('worker') || '' };
+    }
+    return { url: v, key: '', worker: '' };
+  }
+  document.addEventListener('input', e => {
+    const f = e.target.closest && e.target.closest('form[data-form=cfg]');
+    if (!f) return;
+    if (e.target.name === 'url' && e.target.value.indexOf('#url=') >= 0) {
+      const q = parseLink(e.target.value);
+      f.elements.url.value = q.url;
+      if (q.key) f.elements.key.value = q.key;
+      if (q.worker) f.elements.worker.value = q.worker;
+    }
+    store('tb_draft', { url: f.elements.url.value, key: f.elements.key.value, worker: f.elements.worker.value });
+  });
   const forms = {
     cfg(fd) {
-      S.cfg = { url: fd.get('url').trim(), key: fd.get('key').trim(), worker: (fd.get('worker') || '').trim().replace(/\/$/, '') };
-      store('tb_cfg', S.cfg); closeSheet(); S.err = ''; render(); sync();
+      const q = parseLink(fd.get('url'));
+      S.cfg = { url: q.url, key: q.key || fd.get('key').trim(), worker: (q.worker || fd.get('worker') || '').trim().replace(/\/$/, '') };
+      store('tb_cfg', S.cfg); try { localStorage.removeItem('tb_draft'); } catch (e) { } closeSheet(); S.err = ''; render(); sync();
     },
     act(fd) {
       const start = ltd(fd.get('start')), end = ltd(fd.get('end')), cat = fd.get('cat');

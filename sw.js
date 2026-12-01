@@ -1,6 +1,6 @@
 'use strict';
 // Đổi V mỗi lần sửa giao diện để ép máy tải bản mới.
-const V = 'timebank-v1';
+const V = 'timebank-v2';
 const SHELL = ['./', 'index.html', 'logic.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
